@@ -176,3 +176,7 @@ addEventListener('resize', () => { movePill(); renderSub(location.hash.replace(/
 onChange(() => showStatus(sync.status));
 let notice = ''; try { notice = sessionStorage.getItem('rm-notice') || ''; sessionStorage.removeItem('rm-notice'); } catch { /* blocked */ }
 if (currentUser()) start(); else showSignIn(start, notice);
+
+// The top bar stays on screen; the document preview sits just under it while you type.
+const setHeadH = () => { const t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--head-h', `${Math.round(t.getBoundingClientRect().bottom)}px`); };
+if (document.querySelector('.top')) { new ResizeObserver(setHeadH).observe(document.querySelector('.top')); addEventListener('resize', setHeadH); setHeadH(); }

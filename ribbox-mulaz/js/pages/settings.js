@@ -5,7 +5,8 @@ import { isAdmin, currentUser, signOut } from '../core/auth.js';
 import { users, myPin } from './settings-users.js';
 import { formGrid, table } from '../core/form.js';
 import { toast, confirmBox, offerFile } from '../core/ui.js';
-import { formData, esc, today } from '../core/util.js';
+import { formData, esc, today, uid } from '../core/util.js';
+import { banksOf } from '../core/banks.js';
 import { head } from './kit.js';
 
 export function render(el, { args }) {
@@ -27,9 +28,10 @@ function companies(box, redraw) {
   const d = data();
   box.innerHTML = `<div class="dash-grid">${d.companies.map((c) => `<form class="card pad" data-c="${c.id}" novalidate><div class="card-h"><img src="${c.logo}" alt="" class="set-logo"><button class="btn sm" type="submit">Save ${esc(c.short)}</button></div>${formGrid([
     { name: 'name', label: 'Registered name', full: true }, { name: 'address', label: 'Address', full: true }, { name: 'phone', label: 'Phone' }, { name: 'email', label: 'Email' },
-    { name: 'regNo', label: 'Registration' }, { name: 'tpin', label: 'TPIN' }, { name: 'bank', label: 'Bank details (printed on documents)', full: true },
-    { name: 'footer', label: 'Letterhead footer line', full: true }, { name: 'prefix', label: 'Document prefix' }, { name: 'color', label: 'Brand colour', type: 'color' }, { name: 'ink', label: 'Dark colour', type: 'color' }], c)}</form>`).join('')}</div>`;
-  box.querySelectorAll('form').forEach((f) => f.addEventListener('submit', (e) => { e.preventDefault(); const c = d.companies.find((x) => x.id === f.dataset.c); Object.assign(c, formData(f)); log('Updated', `Company details: ${c.short}`); persist(); toast(`${c.short} details saved. Letterheads updated.`); }));
+    { name: 'regNo', label: 'Registration' }, { name: 'tpin', label: 'TPIN' },
+    { name: 'footer', label: 'Letterhead footer line', full: true }, { name: 'prefix', label: 'Document prefix' }, { name: 'color', label: 'Brand colour', type: 'color' }, { name: 'ink', label: 'Dark colour', type: 'color' }], c)}${bankEditor(c)}</form>`).join('')}</div>`;
+  box.querySelectorAll('form').forEach((f) => wireBanks(f));
+  box.querySelectorAll('form').forEach((f) => f.addEventListener('submit', (e) => { e.preventDefault(); const c = d.companies.find((x) => x.id === f.dataset.c); const v = formData(f); for (const k of Object.keys(v)) if (k.startsWith('bk-')) delete v[k]; Object.assign(c, v); c.banks = readBanks(f); c.bank = c.banks[0]?.details || ''; log('Updated', `Company details: ${c.short}`); persist(); toast(`${c.short} details saved. Letterheads updated.`); }));
 }
 function money(box) {
   const s = data().settings;
@@ -57,4 +59,21 @@ function backup(box) {
 }
 function logView(box) {
   box.innerHTML = `<section class="card pad">${table([{ key: (a) => new Date(a.ts).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }), label: 'When' }, { key: 'user', label: 'Who' }, { key: 'action', label: 'Action' }, { key: 'detail', label: 'Detail' }], data().audit.slice(0, 200))}</section>`;
+}
+
+// Bank accounts: each company can keep several. Quotations, invoices and receipts pick which to print.
+const bankRow = (b) => `<div class="bk-row" data-id="${esc(b.id || '')}"><div class="fld"><label>Short name</label><input class="bk-name" name="bk-name" value="${esc(b.name || '')}" placeholder="e.g. Absa" maxlength="30"></div>
+  <div class="fld bk-det"><label>Details printed on documents</label><textarea class="bk-details" name="bk-details" rows="3" placeholder="Bank and branch, account name, account number, sort code, SWIFT">${esc(b.details || '')}</textarea></div>
+  <button type="button" class="btn ghost sm bk-del" aria-label="Remove this bank account">Remove</button></div>`;
+function bankEditor(c) {
+  return `<h3 class="ed-h">Bank accounts</h3><p class="note">Add every account you use. When you make a quotation, invoice or receipt you pick one, all of them, or none.</p>
+    <div class="bk-list">${banksOf(c).map(bankRow).join('')}</div><button type="button" class="btn ghost sm bk-add">Add a bank account</button>`;
+}
+function readBanks(f) {
+  return [...f.querySelectorAll('.bk-row')].map((r) => ({ id: r.dataset.id || uid('bk'), name: r.querySelector('.bk-name').value.trim(), details: r.querySelector('.bk-details').value.trim() }))
+    .filter((b) => b.details).map((b) => ({ ...b, name: b.name || b.details.split(/[·,\n]/)[0].trim().slice(0, 30) }));
+}
+function wireBanks(f) {
+  f.querySelector('.bk-add').onclick = () => { f.querySelector('.bk-list').insertAdjacentHTML('beforeend', bankRow({ id: uid('bk') })); f.querySelector('.bk-row:last-child .bk-name').focus(); };
+  f.querySelector('.bk-list').addEventListener('click', (e) => { const b = e.target.closest('.bk-del'); if (b) b.closest('.bk-row').remove(); });
 }

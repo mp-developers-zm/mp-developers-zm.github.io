@@ -7,10 +7,14 @@ export function toZMW(amount, currency) {
   return round2(amount);
 }
 
+// sub is always the amount before VAT. With vatMode 'incl' the prices already include VAT: the total
+// stays as typed and the VAT inside it is shown.
 export function docTotals(doc) {
-  const sub = round2(sum(doc.lines || [], (l) => (Number(l.qty) || 0) * (Number(l.price) || 0) * (1 - (Number(l.disc) || 0) / 100)));
-  const vat = doc.vat ? round2(sub * (data().settings.vatRate / 100)) : 0;
-  return { sub, vat, total: round2(sub + vat) };
+  const lines = round2(sum(doc.lines || [], (l) => (Number(l.qty) || 0) * (Number(l.price) || 0) * (1 - (Number(l.disc) || 0) / 100)));
+  const r = data().settings.vatRate / 100;
+  if (doc.vat && doc.vatMode === 'incl') { const vat = round2(lines - lines / (1 + r)); return { sub: round2(lines - vat), vat, total: lines, incl: true }; }
+  const vat = doc.vat ? round2(lines * r) : 0;
+  return { sub: lines, vat, total: round2(lines + vat), incl: false };
 }
 
 export const paidOnInvoice = (inv) => round2(sum(list('receipts').filter((r) => r.invoiceId === inv.id), (r) => r.amount))

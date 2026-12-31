@@ -39,3 +39,14 @@ export function tilt(root) {
     card.addEventListener('pointerleave', () => { card.style.transform = ''; });
   });
 }
+
+// When one company is picked and its list is empty but the other company has records, say so,
+// with a button that shows both companies.
+export function scopeHint(rows, total, what) {
+  const d = data(); if (d.settings.scope === 'all' || rows.length || !total) return '';
+  const co = d.companies.find((c) => c.id === d.settings.scope);
+  return `<p class="scope-hint">No ${what} for ${co ? co.short : 'this company'}. ${total} ${total === 1 ? 'is' : 'are'} under the other company. <button type="button" class="btn ghost sm" data-allco>Show both companies</button></p>`;
+}
+export function wireScopeHint(el) {
+  el.querySelector('[data-allco]')?.addEventListener('click', () => { const b = document.querySelector('#switcher button[data-s="all"]'); if (b) b.click(); });
+}

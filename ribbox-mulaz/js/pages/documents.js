@@ -4,7 +4,7 @@ import { list, inScope, get, company, data } from '../core/store.js';
 import { docTotals, invoiceBalance, invoiceStatus, toZMW } from '../core/calc.js';
 import { renderDoc, printHTML, TITLES } from '../core/docs.js';
 import { money, esc, fdate, daysFromToday, sum, today, daysBetween } from '../core/util.js';
-import { head, stat, status, coChip, popAll, coGrad } from './kit.js';
+import { head, stat, status, coChip, popAll, coGrad, scopeHint, wireScopeHint } from './kit.js';
 import { docActions } from './doc-actions.js';
 
 const TYPE = { quotes: 'quote', invoices: 'invoice', credits: 'credit', deliveries: 'delivery', pos: 'po' };
@@ -49,13 +49,14 @@ export function render(el, { page }) {
   };
 
   el.innerHTML = `${head(PLURAL[type], SUB[type], `<a class="btn" href="#doc-${type}-new">＋ Create ${TITLES[type].toLowerCase()}</a>`)}
+    ${scopeHint(all(), list('documents').filter((d) => d.type === type).length, PLURAL[type].toLowerCase())}
     <section class="stats">${stats(type, all())}</section>
     <div class="filters"><span class="lbl">Filters</span>
       <select id="f-cust" aria-label="Customer"><option value="">All ${type === 'po' ? 'suppliers' : 'customers'}</option>${(type === 'po' ? list('suppliers') : list('customers')).filter(inScope).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
       <input id="f-q" type="search" placeholder="Number or name" aria-label="Search documents">
     </div>
     <section class="split panel-dark"><div class="split-l"><div class="split-h"><h2>${esc(PLURAL[type])}</h2><div class="seg" id="tabs"></div></div><div class="doc-list" id="dl"></div></div><div class="split-r" id="dd"></div></section>`;
-  popAll(el);
+  popAll(el); wireScopeHint(el);
 
   const draw = () => {
     const rows = all().filter(match);

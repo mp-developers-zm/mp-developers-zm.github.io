@@ -1,5 +1,5 @@
 // Offline copy of the system. The version changes with every release, so old copies are cleared.
-const VERSION = 'rm-live-10fc012620';
+const VERSION = 'rm-live-cb89e36ebf';
 const FILES = [
 "./",
 "assets/isell_logo.webp",
@@ -9,6 +9,7 @@ const FILES = [
 "assets/ribbox_dark.png",
 "assets/ribbox_white.png",
 "css/components.css",
+"css/features.css",
 "css/gate.css",
 "css/layout.css",
 "css/motion.css",
@@ -23,15 +24,21 @@ const FILES = [
 "fonts/inter-latin-800-normal.woff2",
 "index.html",
 "js/core/alerts.js",
+"js/core/approve.js",
 "js/core/auth.js",
+"js/core/banks.js",
 "js/core/calc.js",
 "js/core/cloud.js",
 "js/core/config.js",
 "js/core/docs.js",
+"js/core/docx.js",
+"js/core/files.js",
 "js/core/form.js",
 "js/core/ledger.js",
+"js/core/live-preview.js",
 "js/core/live-seed.js",
 "js/core/partners.js",
+"js/core/pdf.js",
 "js/core/seed.js",
 "js/core/store.js",
 "js/core/sync.js",
@@ -43,6 +50,7 @@ const FILES = [
 "js/pages/books.js",
 "js/pages/brands.js",
 "js/pages/calendar.js",
+"js/pages/credit.js",
 "js/pages/dashboard.js",
 "js/pages/doc-actions.js",
 "js/pages/doc-editor.js",
@@ -66,6 +74,7 @@ const FILES = [
 "js/pages/tender-detail.js",
 "js/pages/tenders.js",
 "js/sw-register.js",
+"js/vendor/html2canvas.js",
 "js/vendor/supabase.js",
 "manifest.webmanifest"
 ];
