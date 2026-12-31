@@ -15,9 +15,16 @@ let prof = read(PKEY);
 export const profile = () => prof;
 
 // Phone numbers become a private login name, so workers without email can sign in.
+// Zambian numbers are stored one way (260...), so 097..., +260 97... and 97... all match.
+export function phoneDigits(v) {
+  let d = String(v).replace(/\D/g, '');
+  if (d.length === 10 && d.startsWith('0')) d = '260' + d.slice(1);
+  else if (d.length === 9) d = '260' + d;
+  return d;
+}
 export function loginEmail(v) {
   const s = String(v || '').trim().toLowerCase();
-  return /^\+?[\d\s-]{9,16}$/.test(s) ? `${s.replace(/\D/g, '')}@${LOGIN_DOMAIN}` : s;
+  return /^\+?[\d\s()-]{9,18}$/.test(s) ? `${phoneDigits(s)}@${LOGIN_DOMAIN}` : s;
 }
 export const shownLogin = (email) => (email || '').endsWith('@' + LOGIN_DOMAIN) ? '+' + email.split('@')[0] : email;
 

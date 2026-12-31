@@ -3,20 +3,31 @@
 import { signIn, bootstrap } from '../core/auth.js';
 import { shake, successCheck } from '../core/ui.js';
 
-const field = (id, label, type, extra = '') => `<div class="fld" id="f-${id}"><label for="${id}">${label}</label><input id="${id}" type="${type}" ${extra}></div>`;
+const field = (id, label, type, extra = '', value = '') => `<div class="fld" id="f-${id}"><label for="${id}">${label}</label><input id="${id}" type="${type}" ${extra}${value ? ` value="${value.replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c])}"` : ''}></div>`;
+// A setup link (#setup=CODE&n=NAME&u=PHONE) opens the setup form already filled in.
+// It lives after the # so it never reaches any server, and it is wiped from the address at once.
+function setupFromLink() {
+  if (!/^#setup=/.test(location.hash)) return null;
+  const q = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, '', location.pathname + location.search);
+  const code = (q.get('setup') || '').toUpperCase();
+  if (!/^[A-Z0-9-]{8,24}$/.test(code)) return null;
+  return { code, name: (q.get('n') || '').slice(0, 120), login: (q.get('u') || '').slice(0, 200) };
+}
 
 export function showSignIn(onDone, notice = '') {
   const wrap = document.createElement('div');
   wrap.className = 'signin';
   document.body.appendChild(wrap);
-  let mode = 'in';
+  const pre = setupFromLink() || { code: '', name: '', login: '' };
+  let mode = pre.code ? 'setup' : 'in';
   const draw = () => {
     const setup = mode === 'setup';
     wrap.innerHTML = `<div class="si-card"><div class="si-logos"><img src="assets/ribbox_dark.png" alt="Ribbox"><img src="assets/mulaz_dark.png" alt="Mulaz WoodCraft"></div>
-      <h1 class="reveal"><span>${setup ? 'Set up the system' : 'Welcome back'}</span></h1><p class="reveal-2 muted">${setup ? 'Create the admin account with the one-time setup code.' : 'Sign in to the business system.'}</p>
+      <h1 class="reveal"><span>${setup ? 'Set up the system' : 'Welcome back'}</span></h1><p class="reveal-2 muted">${setup ? (pre.code ? 'Your admin account is filled in. Choose a password to finish.' : 'Create the admin account with the one-time setup code.') : 'Sign in to the business system.'}</p>
       <form id="si" novalidate>
-        ${setup ? field('si-code', 'Setup code', 'text', 'autocomplete="off" autocapitalize="characters" placeholder="RM-XXXX-XXXX-XXXX" maxlength="20"') + field('si-name', 'Your full name', 'text', 'autocomplete="name" maxlength="120"') : ''}
-        ${field('si-u', 'Email or phone number', 'text', 'autocomplete="username" inputmode="email" maxlength="200"')}
+        ${setup ? field('si-code', 'Setup code', 'text', 'autocomplete="off" autocapitalize="characters" placeholder="RM-XXXX-XXXX-XXXX" maxlength="24"', pre.code) + field('si-name', 'Your full name', 'text', 'autocomplete="name" maxlength="120"', pre.name) : ''}
+        ${field('si-u', 'Email or phone number', 'text', 'autocomplete="username" inputmode="email" maxlength="200"', setup ? pre.login : '')}
         ${field('si-p', setup ? 'Choose a password' : 'Password', 'password', `autocomplete="${setup ? 'new-password' : 'current-password'}" maxlength="72"`)}
         ${setup ? field('si-p2', 'Repeat the password', 'password', 'autocomplete="new-password" maxlength="72"') : ''}
         <p class="si-msg" id="msg" aria-live="polite">${notice}</p>
@@ -50,7 +61,7 @@ export function showSignIn(onDone, notice = '') {
       msg.innerHTML = `${successCheck(28)} Signed in`;
       setTimeout(() => { wrap.classList.add('out'); setTimeout(() => { wrap.remove(); onDone(r); }, 300); }, 450);
     });
-    setTimeout(() => wrap.querySelector(setup ? '#si-code' : '#si-u')?.focus(), 300);
+    setTimeout(() => wrap.querySelector(setup ? (v('si-code') ? '#si-p' : '#si-code') : '#si-u')?.focus(), 300);
   };
   draw();
 }

@@ -1,5 +1,5 @@
 // Offline copy of the system. The version changes with every release, so old copies are cleared.
-const VERSION = 'rm-live-57aa961fe7';
+const VERSION = 'rm-live-c6552b7424';
 const FILES = [
 "./",
 "assets/mulaz_dark.png",
