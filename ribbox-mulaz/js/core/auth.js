@@ -14,7 +14,7 @@ export const ROLES = {
 };
 
 export const currentUser = () => cloud.profile();
-export const signIn = (login, password) => cloud.signIn(login, password);
+export const signIn = (userId, pin) => cloud.signIn(userId, pin);
 
 export async function signOut() {
   const waiting = pendingCount();
@@ -36,9 +36,9 @@ export const isAdmin = () => currentUser()?.role === 'Admin';
 export const allowedCompanies = () => currentUser()?.companies || [];
 
 export const listUsers = () => cloud.listProfiles();
-export const createUser = (v) => cloud.manage({ action: 'create', ...v });
-export const resetPassword = (id, password) => cloud.manage({ action: 'reset', user_id: id, password });
+export const createUser = (v) => cloud.manage({ action: 'create', ...v });  // { name, login, pin, role, companies }
+export const resetPin = (id, pin) => cloud.manage({ action: 'reset', user_id: id, pin });
 export const setActive = (id, active) => cloud.manage({ action: 'set_active', user_id: id, active });
 export const updateUser = (id, patch) => cloud.updateProfile(id, patch);
-export const changeMyPassword = (pw) => cloud.changePassword(pw);
-export const bootstrap = (v) => cloud.manage({ action: 'bootstrap', ...v });
+export const changeMyPin = (current, pin) => cloud.changePin(current, pin);
+export const bootstrap = (v) => cloud.manage({ action: 'bootstrap', ...v });  // { code, name, login, pin }

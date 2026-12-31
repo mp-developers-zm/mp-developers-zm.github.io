@@ -1,12 +1,15 @@
 // Offline copy of the system. The version changes with every release, so old copies are cleared.
-const VERSION = 'rm-live-c6552b7424';
+const VERSION = 'rm-live-aa11aa8c11';
 const FILES = [
 "./",
+"assets/isell_logo.webp",
+"assets/mp_logo.webp",
 "assets/mulaz_dark.png",
 "assets/mulaz_white.png",
 "assets/ribbox_dark.png",
 "assets/ribbox_white.png",
 "css/components.css",
+"css/gate.css",
 "css/layout.css",
 "css/motion.css",
 "css/pages.css",
@@ -51,6 +54,7 @@ const FILES = [
 "js/pages/letters.js",
 "js/pages/money-forms.js",
 "js/pages/payroll.js",
+"js/pages/pin-pad.js",
 "js/pages/receipts.js",
 "js/pages/records.js",
 "js/pages/reports.js",
@@ -72,12 +76,16 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // Same-site files only: the database is never cached here.
+// Newest version first whenever there is internet; the saved copy only when offline or very slow.
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith(caches.open(VERSION).then(async (c) => {
-    const hit = await c.match(e.request, { ignoreSearch: true });
-    const net = fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit || c.match('index.html'));
-    return hit || net;
+    const saved = () => c.match(e.request, { ignoreSearch: true }).then((h) => h || (e.request.mode === 'navigate' ? c.match('index.html') : undefined));
+    try {
+      const net = await Promise.race([fetch(e.request, { cache: 'no-cache' }), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 6000))]);
+      if (net.ok) c.put(e.request, net.clone());
+      return net;
+    } catch { return (await saved()) || Response.error(); }
   }));
 });

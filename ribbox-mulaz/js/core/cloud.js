@@ -7,7 +7,7 @@ export const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
 });
 
 const PKEY = 'rm-profile';
-const LOCAL_KEYS = ['rm-live-data', 'rm-shadow', 'rm-outbox', 'rm-cursor', 'rm-audit-out', PKEY];
+const LOCAL_KEYS = ['rm-live-data', 'rm-shadow', 'rm-outbox', 'rm-cursor', 'rm-audit-out', 'rm-pin', PKEY];
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } };
 
@@ -36,24 +36,43 @@ async function fetchProfile(id) {
   return data;
 }
 
-const tries = { n: 0, until: 0 };
-export async function signIn(login, password) {
-  if (Date.now() < tries.until) return { ok: false, msg: `Too many tries. Wait ${Math.ceil((tries.until - Date.now()) / 1000)} seconds.` };
-  if (!navigator.onLine) return { ok: false, msg: 'No internet. You need a connection to sign in.' };
-  const { data, error } = await client.auth.signInWithPassword({ email: loginEmail(login), password });
-  if (error) {
-    tries.n += 1; if (tries.n >= 5) { tries.until = Date.now() + 60000; tries.n = 0; }
-    const msg = /invalid login/i.test(error.message) ? 'Wrong email, phone or password.' : /banned/i.test(error.message) ? 'This account is turned off. Ask the admin.' : /fetch|network/i.test(error.message) ? 'No internet. Try again when you are connected.' : 'Could not sign in. Try again.';
-    return { ok: false, msg };
-  }
-  tries.n = 0;
+// Sign in with a name picked from the list and a 5-digit PIN. The server checks the PIN,
+// locks the account after 5 wrong tries, and hands back a session.
+export async function signIn(userId, pin) {
+  if (!navigator.onLine) return { ok: false, msg: 'No internet. Connect to sign in.' };
+  const r = await manage({ action: 'login', user_id: userId, pin });
+  if (!r.ok) return { ok: false, msg: r.msg };
+  const { error } = await client.auth.setSession({ access_token: r.access_token, refresh_token: r.refresh_token });
+  if (error) return { ok: false, msg: 'Could not sign in. Try again.' };
   let p = null;
-  try { p = await fetchProfile(data.user.id); } catch { /* handled below */ }
+  try { p = await fetchProfile(userId); } catch { /* handled below */ }
   if (!p || !p.active) { await client.auth.signOut(); return { ok: false, msg: 'This account has no access. Ask the admin.' }; }
   const fresh = !prof || prof.id !== p.id;
   if (fresh) clearDevice(); // start clean: nobody else's data stays on this device
   prof = p; write(PKEY, p);
+  await rememberPin(p.id, pin);
   return { ok: true, user: p, fresh };
+}
+
+// The screen lock after 15 quiet minutes checks the PIN on the device, so it works offline too.
+const enc = new TextEncoder();
+async function pinHash(id, pin) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('rm-lock:' + id), iterations: 210000 }, key, 256);
+  return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function rememberPin(id, pin) { write('rm-pin', { id, h: await pinHash(id, pin) }); }
+export async function checkPinHere(pin) {
+  const saved = read('rm-pin');
+  return !!(saved && prof && saved.id === prof.id && saved.h === (await pinHash(prof.id, pin)));
+}
+
+// Names for the sign-in screen, kept on the device for when the internet is down.
+export const cachedPeople = () => read('rm-people') || [];
+export async function fetchPeople() {
+  const r = await manage({ action: 'people' });
+  if (r.ok && Array.isArray(r.people)) { write('rm-people', r.people); return r.people; }
+  return null;
 }
 
 // Called in the background: picks up role changes, and signs out disabled accounts.
@@ -99,7 +118,8 @@ export async function updateProfile(id, patch) {
   const { error } = await client.from('profiles').update(patch).eq('id', id);
   if (error) throw error;
 }
-export async function changePassword(password) {
-  const { error } = await client.auth.updateUser({ password });
-  if (error) throw error;
+export async function changePin(current, pin) {
+  const r = await manage({ action: 'set_pin', current, pin });
+  if (r.ok) await rememberPin(prof.id, pin);
+  return r;
 }

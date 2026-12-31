@@ -2,7 +2,7 @@
 // backup and restore, and the activity log.
 import { data, persist, exportJSON, importJSON, log } from '../core/store.js';
 import { isAdmin, currentUser, signOut } from '../core/auth.js';
-import { users, myPassword } from './settings-users.js';
+import { users, myPin } from './settings-users.js';
 import { formGrid, table } from '../core/form.js';
 import { toast, confirmBox, offerFile } from '../core/ui.js';
 import { formData, esc, today } from '../core/util.js';
@@ -12,13 +12,13 @@ export function render(el, { args }) {
   let tab = args[0] || 'companies';
   const admin = isAdmin(); const books = admin || currentUser()?.role === 'Accountant';
   const draw = () => {
-    const tabs = [...(admin ? [['companies', 'Companies']] : []), ...(books ? [['money', 'Money & tax'], ['payroll', 'Payroll rates']] : []), ...(admin ? [['users', 'Users & roles']] : []), ['password', 'My password'], ...(books ? [['backup', 'Backup'], ['log', 'Activity log']] : [])];
+    const tabs = [...(admin ? [['companies', 'Companies']] : []), ...(books ? [['money', 'Money & tax'], ['payroll', 'Payroll rates']] : []), ...(admin ? [['users', 'Users & roles']] : []), ['password', 'My PIN'], ...(books ? [['backup', 'Backup'], ['log', 'Activity log']] : [])];
     if (!tabs.some(([k]) => k === tab)) tab = tabs[0][0];
     el.innerHTML = `${head('Settings', `Signed in as ${currentUser()?.name} (${currentUser()?.role}).`, '<button class="btn ghost" id="out">Sign out</button>')}
       <div class="filters"><div class="seg" id="tabs">${tabs.map(([k, l]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div></div><section id="body"></section>`;
     el.querySelector('#out').onclick = signOut;
     el.querySelector('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; draw(); } };
-    ({ companies, money, payroll, users, password: myPassword, backup, log: logView })[tab](el.querySelector('#body'), draw);
+    ({ companies, money, payroll, users, password: myPin, backup, log: logView })[tab](el.querySelector('#body'), draw);
   };
   draw();
 }

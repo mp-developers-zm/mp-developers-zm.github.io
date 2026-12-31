@@ -6,7 +6,7 @@ import { esc, $, $$, debounce } from './core/util.js';
 import { NAV, ICON } from './nav.js';
 import { searchAll } from './pages/search.js';
 import { currentUser, can, allowedCompanies, signOut, isAdmin } from './core/auth.js';
-import { showSignIn } from './pages/signin.js';
+import { showSignIn, showLock } from './pages/signin.js';
 import { dropdown, toast } from './core/ui.js';
 
 const navFor = () => NAV.map((g) => ({ ...g, items: g.items.filter((it) => can(it.id)) })).filter((g) => g.items.length);
@@ -134,8 +134,19 @@ function boot() {
   route();
   booted = true;
 }
+// Lock the screen after 15 quiet minutes, like the Bandachi system; the PIN opens it again.
+const IDLE = 15 * 60e3; const AK = 'rm-active'; let locked = false; let lastTouch = 0;
+const touch = () => { const n = Date.now(); if (n - lastTouch < 5000) return; lastTouch = n; try { localStorage.setItem(AK, String(n)); } catch { /* blocked */ } };
+const idleTooLong = () => { let t = 0; try { t = +localStorage.getItem(AK) || 0; } catch { /* blocked */ } return Date.now() - t > IDLE; };
+function lockNow() { if (locked || !currentUser()) return; locked = true; document.querySelectorAll('dialog[open]').forEach((d) => d.close()); showLock(() => { locked = false; lastTouch = 0; touch(); }, () => { locked = false; signOut(); }); }
+['pointerdown', 'keydown'].forEach((t) => addEventListener(t, () => { if (!locked) touch(); }, { passive: true }));
+setInterval(() => { if (booted && idleTooLong()) lockNow(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && booted && idleTooLong()) lockNow(); });
+
 async function start(r) {
+  const wasIdle = !r && idleTooLong();
   if (r?.fresh) load();
+  if (r) { lastTouch = 0; touch(); }
   const u = currentUser();
   data().settings.user = { name: u.name, role: u.role };
   sync.onStatus(showStatus);
@@ -151,6 +162,7 @@ async function start(r) {
     else { waitCard('The admin has not finished setting up the system yet. Try again later.', true); return; }
   }
   boot();
+  if (wasIdle) lockNow(); else touch();
   refreshProfile().then((p) => { if (p === 'changed') { shell(); route(true); } });
 }
 
