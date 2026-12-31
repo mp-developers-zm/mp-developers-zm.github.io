@@ -53,6 +53,8 @@ export function showSignIn(onDone, notice = '') {
   };
 
   const who = (p) => {
+    // An account that has never chosen a PIN goes to setup once; after that the PIN is kept on the server for good.
+    if (p.setup) { setup({ code: '', name: p.name, login: '' }, `${first(p.name)}, you haven't chosen your PIN yet. Enter the setup code and your phone number to choose it. You only do this once.`); return; }
     const pad = pinPad(step, { title: `Welcome, ${first(p.name)}`, sub: 'Type your 5-digit PIN.', onBack: () => pick(),
       onPin: async (pin) => {
         pad.say('<span class="shimmer-text">Checking…</span>', true);
@@ -65,8 +67,8 @@ export function showSignIn(onDone, notice = '') {
   };
 
   // First admin: name and phone, then choose a PIN twice.
-  const setup = (pre) => {
-    step.innerHTML = `<button class="btn ghost sm gate-back" type="button">← Back</button><h1>Set up the system</h1><p class="muted">${pre.code ? 'Your details are filled in. Check them, then choose your PIN.' : 'Use the one-time setup code to create the admin account.'}</p>
+  const setup = (pre, note = '') => {
+    step.innerHTML = `<button class="btn ghost sm gate-back" type="button">← Back</button><h1>${note ? 'Choose your PIN' : 'Set up the system'}</h1><p class="muted">${esc(note) || (pre.code ? 'Your details are filled in. Check them, then choose your PIN.' : 'Use the one-time setup code to create the admin account.')}</p>
       <form class="gate-form" novalidate>
         <div class="fld" id="f-code"><label for="g-code">Setup code</label><input id="g-code" autocomplete="off" autocapitalize="characters" maxlength="24" placeholder="RM-XXXX-XXXX-XXXX" value="${esc(pre.code)}"></div>
         <div class="fld" id="f-name"><label for="g-name">Full name</label><input id="g-name" autocomplete="name" maxlength="120" value="${esc(pre.name)}"></div>

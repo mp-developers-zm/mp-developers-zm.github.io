@@ -1,5 +1,5 @@
 // Offline copy of the system. The version changes with every release, so old copies are cleared.
-const VERSION = 'rm-live-aa11aa8c11';
+const VERSION = 'rm-live-10fc012620';
 const FILES = [
 "./",
 "assets/isell_logo.webp",
